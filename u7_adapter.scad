@@ -5,7 +5,7 @@
 // +x right, +y up, +z into the room. Values marked MEASURE are nominal/derived.
 
 /* [Output] */
-part = "adapter"; // [adapter, gauge, assembly, clash_frame, clash_insert, clash_screw]
+part = "adapter"; // [adapter, gauge, key_gauge, assembly, clash_frame, clash_insert, clash_screw, clash_plate]
 
 /* [Height] */
 frame_depth  = 11.4;  // Gira Standard 55, per Gira datasheet
@@ -46,6 +46,25 @@ min_lip  = 2;    // thinner lips are left out
 lip_gap  = 1.5;  // distance from the lip to the socket insert
 gauge_t  = 1.2;
 
+/* [Anti-slide keys: fit the outer diagonal slots of the backplate] */
+keys      = true;
+key_x     = 27.4;  // MEASURE: slot centre, sideways
+key_y     = 27.65; // MEASURE: slot centre, up/down
+key_slot_w = 4.4;  // MEASURE
+key_slot_l = 8.7;  // MEASURE
+key_gap   = 0.4;   // clearance per side
+key_h     = 1.2;   // MEASURE: keep below the backplate thickness
+key_chamfer = 0.4;
+
+/* [Sloped rim around the bevelled edge of the backplate] */
+cradle    = true;
+cradle_h  = 3;     // rim height above the U7 face
+floor_w   = 82;    // MEASURE: flat part of the backplate's wall side
+floor_h   = 119.6; // MEASURE
+floor_r   = 7.5;
+bevel_h   = 5;     // MEASURE: height of the sloped edge (estimated from a render)
+cradle_gap = 0.6;  // clearance per side
+
 /* [Hidden] */
 $fn = 96;
 eps = 0.01;
@@ -57,6 +76,7 @@ cut_x   = frame_edge_x + frame_gap;
 lip_x   = insert_edge_x + lip_gap;
 cut_y   = frame_height + 2 * frame_gap_y;
 sx      = box_screw_spacing / 2;
+top_z   = H + (cradle ? cradle_h : 0);
 wall_w  = u7_w - 2 * reveal - 2 * taper;
 wall_h  = u7_h - 2 * reveal - 2 * taper;
 
@@ -72,13 +92,13 @@ module left_of(x0, h, z0, z1) {
 module body() {
     hull() {
         linear_extrude(eps) rrect(wall_w, wall_h, wall_r);
-        translate([0, 0, H - rim])
+        translate([0, 0, top_z - rim])
             linear_extrude(rim) rrect(u7_w - 2 * reveal, u7_h - 2 * reveal, u7_r);
     }
 }
 
 module screw_holes() {
-    for (s = [-1, 1]) translate([s * sx, 0, -1]) cylinder(d = screw_d, h = H + 2);
+    for (s = [-1, 1]) translate([s * sx, 0, -1]) cylinder(d = screw_d, h = H + key_h + 2);
 }
 
 module cable_opening() {
@@ -92,14 +112,50 @@ module box_relief() {
     }
 }
 
+// Space taken by the backplate: flat floor, then sloping out to the U7 outline.
+module plate_space(g = 0) {
+    hull() {
+        translate([0, 0, H]) linear_extrude(eps)
+            rrect(floor_w + 2 * g, floor_h + 2 * g, floor_r);
+        translate([0, 0, H + bevel_h]) linear_extrude(eps)
+            rrect(u7_w + 2 * g, u7_h + 2 * g, u7_r);
+    }
+}
+
+// Slots run tangentially: +45 and -45 degrees in alternating quadrants.
+module at_keys() {
+    for (a = [-1, 1], b = [-1, 1])
+        translate([a * key_x, b * key_y]) rotate(-a * b * 45) children();
+}
+
+module key() {
+    w = key_slot_w - 2 * key_gap;
+    l = key_slot_l - 2 * key_gap;
+    hull() {
+        translate([0, 0, -1]) linear_extrude(1 + key_h - key_chamfer)
+            rrect(l, w, w / 2 - eps);
+        linear_extrude(key_h)
+            offset(-key_chamfer) rrect(l, w, w / 2 - eps);
+    }
+}
+
 module adapter() {
     difference() {
-        body();
+        union() {
+            difference() {
+                body();
+                if (cradle) {
+                    plate_space(cradle_gap);
+                    left_of(cut_x, cut_y, H, top_z + 1); // no rim beside the socket
+                }
+            }
+            if (keys) translate([0, 0, H]) at_keys() key();
+        }
         if (has_lip) {
             left_of(cut_x, cut_y, -1, lip_z);   // pocket for the frame
-            left_of(lip_x, cut_y, -1, H + 1);   // keep off the insert
+            left_of(lip_x, cut_y, -1, top_z + 1);   // keep off the insert
         } else {
-            left_of(cut_x, cut_y, -1, H + 1);
+            left_of(cut_x, cut_y, -1, top_z + key_h + 1);
         }
         cable_opening();
         screw_holes();
@@ -117,6 +173,14 @@ module gauge() {
     }
 }
 
+// Top slice with the keys, to test the fit on the backplate.
+module key_gauge() {
+    translate([0, 0, gauge_t - H]) intersection() {
+        adapter();
+        translate([-big / 2, -big / 2, H - gauge_t]) cube([big, big, gauge_t + key_h + cradle_h + 1]);
+    }
+}
+
 // ---- reference geometry (never exported as a part) ----
 module ghost_frame() {
     translate([frame_edge_x - frame_width, -frame_height / 2, 0])
@@ -130,10 +194,13 @@ module ghost_screws() {
     for (s = [-1, 1]) translate([s * sx, 0, -8]) cylinder(d = 3, h = H + 10);
 }
 module ghost_plate() {
-    translate([0, 0, H + 0.05]) linear_extrude(1.5) difference() {
-        rrect(u7_w, u7_h, u7_r);
-        rrect(40.4, 40.4, 6);
-        for (s = [-1, 1]) translate([s * 29.9, 0]) rrect(4.4, 8.8, 2.19);
+    difference() {
+        translate([0, 0, 0.05]) plate_space();
+        translate([0, 0, H - 1]) linear_extrude(bevel_h + 3) {
+            rrect(40.4, 40.4, 6);
+            for (s = [-1, 1]) translate([s * 29.9, 0]) rrect(4.4, 8.8, 2.19);
+            at_keys() rrect(key_slot_l, key_slot_w, key_slot_w / 2 - eps);
+        }
     }
 }
 
@@ -141,6 +208,8 @@ echo(H = H, lip = has_lip ? H - lip_z : 0);
 
 if (part == "adapter") adapter();
 else if (part == "gauge") gauge();
+else if (part == "key_gauge") key_gauge();
+else if (part == "clash_plate") intersection() { adapter(); ghost_plate(); }
 else if (part == "clash_frame") intersection() { adapter(); ghost_frame(); }
 else if (part == "clash_insert") intersection() { adapter(); ghost_insert(); }
 else if (part == "clash_screw") intersection() { adapter(); ghost_screws(); }
