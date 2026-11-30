@@ -16,9 +16,10 @@ All positions are from the centre of the data box (midway between its two screw 
 
 | Parameter | Now | What to measure |
 |---|---|---|
-| `frame_offset` | 5 | How far the middle socket insert sticks out from the wall, minus 11.4, plus about 1 |
+| `frame_offset` | 5 | Set to `insert_notch` + `frame_gap_z` (1.5) + 3.5: a closed left side that stays stiff |
 | `frame_edge_x` | -30.65 | Right edge of the fitted 2-gang frame (negative = left) |
 | `insert_edge_x` | -43.5 | Right edge of the middle insert |
+| `insert_notch` | 0 | Extra notch for the middle insert. 0 is fine if it sticks out less than about 1 mm past the frame (assumed, not measured) |
 | `box_screw_spacing` | 60 | Distance between screw holes; confirm the thread is M3 |
 | `opening` | 46 | Must clear the U7's rear RJ45 housing |
 | `key_x`, `key_y` | 27.4, 27.65 | Centres of the backplate's four outer diagonal slots |
@@ -49,15 +50,17 @@ Only for `variant = "socket"`:
 
 Four keys on the U7 side fit the backplate's outer diagonal slots and stop it sliding.
 Set `keys = false` to leave them out. A sloped 3 mm rim also cradles the backplate's bevelled edge,
-except on the left beside the socket; `cradle = false` removes it.
+all the way round. The left side is closed above a pocket for the frame (and, in `wire`, a notch for
+the socket insert if `insert_notch` > 0). With too little height over the insert it falls back to an open left side.
+`cradle = false` removes it.
 
 ## 3. Print
 - **Gauge first** (1.2 mm thick). Check screw holes, frame edge and cable opening on the wall.
 - **Key gauge** (top slice with keys and rim): lay the backplate on it. It must lie flat without
   rocking (if not, raise `cradle_gap`), the keys must drop into the slots and the screw slots must line up. Adjust the key parameters if they do not.
 - Adapter: **wall side down, keys up** (as exported). 4 walls. Supports:
-  `wire`: under the left lip and in the 1 mm relief. `socket`: only under the rib ends over the
-  4 mm ring pocket; the inside and the lip are self-supporting.
+  `wire`: under the closed left side (open to the left) and in the 1 mm relief. `socket`: under the
+  ceiling of the frame pocket (open to the left) and under the ribs over the 4 mm ring pocket.
 - PETG or ASA, not PLA: the wall side of the U7 gets hot.
 
 ## 4. Install

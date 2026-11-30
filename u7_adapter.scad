@@ -5,12 +5,12 @@
 // +x right, +y up, +z into the room. Values marked MEASURE are nominal/derived.
 
 /* [Output] */
-variant = "wire"; // [wire, socket] bare cable in the box, or a UTP socket that stays
+variant = "socket"; // [wire, socket] bare cable in the box, or a UTP socket that stays
 part = "adapter"; // [adapter, gauge, key_gauge, assembly, clash_frame, clash_insert, clash_screw, clash_plate, clash_ring]
 
 /* [Height] */
 frame_depth  = 11.4;  // Gira Standard 55, per Gira datasheet
-frame_offset = 5;     // MEASURE: clearance above the frame (must clear the socket insert)
+frame_offset = 5;     // above the frame; insert_notch + frame_gap_z + 3.5 keeps the left side closed and stiff
 
 socket_height = 55;   // wall to backplate, for variant "socket"
 
@@ -20,9 +20,10 @@ frame_width   = 151.8;   // 2-gang
 frame_edge_x  = -30.65;  // MEASURE: right edge of the 2-gang frame from the box centre
 insert_edge_x = -43.5;   // MEASURE: right edge of the middle socket insert
 insert_size   = 55;
+insert_notch  = 0;       // MEASURE: notch height above the frame pocket = how far the insert sticks out past the frame
 frame_gap     = 0.4;     // sideways gap between adapter and frame
 frame_gap_y   = 0.5;     // gap above and below the frame
-frame_gap_z   = 0.6;     // gap between frame front and the support lip
+frame_gap_z   = 1.5;     // gap between frame front and the support lip
 
 /* [U7] */
 u7_w = 98.7;
@@ -94,12 +95,16 @@ is_socket = variant == "socket";
 rib_l   = is_socket ? rib_l_socket : rib_l_wire;
 H       = is_socket ? socket_height : frame_depth + frame_offset;
 lip_z   = frame_depth + frame_gap_z;
-has_lip = H - lip_z >= min_lip;
+has_lip = H - lip_z >= min_lip - eps;
 cut_x   = frame_edge_x + frame_gap;
 lip_x   = insert_edge_x + lip_gap;
 cut_y   = frame_height + 2 * frame_gap_y;
 sx      = box_screw_spacing / 2;
 top_z   = H + (cradle ? cradle_h : 0);
+insert_top = frame_depth + insert_notch; // front of the middle insert, from the wall
+insert_z = insert_top + frame_gap_z;
+// close the left side above the frame when there is room over the insert
+fill_left = has_lip && H - max(lip_z, insert_z) >= min_lip - eps;
 wall_w  = u7_w - 2 * reveal - 2 * taper;
 wall_h  = u7_h - 2 * reveal - 2 * taper;
 
@@ -162,10 +167,16 @@ module key() {
     }
 }
 
-// Room for the frame, and for the socket beside it. Below the lip the underside
-// slopes at 45 degrees when the adapter is tall enough.
+// half width of the outside at height z
+function half_w(z) = wall_w / 2 + taper * min(1, max(0, z / (top_z - rim)));
+
+// Room for the frame and the socket insert. Closed above them when there is room;
+// otherwise a lip that stops short of the insert.
 module left_cut() {
-    if (has_lip) {
+    if (fill_left) {
+        left_of(cut_x, cut_y, -1, lip_z);
+        left_of(lip_x, insert_size + 2 * lip_gap, -1, insert_z); // notch for the insert
+    } else if (has_lip) {
         z1 = max(lip_z, H - lip_t);
         z0 = max(lip_z, z1 - (cut_x - lip_x));
         translate([0, cut_y / 2, 0]) rotate([90, 0, 0]) linear_extrude(cut_y)
@@ -180,7 +191,7 @@ module outside() {
         body();
         if (cradle) {
             plate_space(cradle_gap);
-            left_of(cut_x, cut_y, H, top_z + 1); // no rim beside the socket
+            if (!fill_left) left_of(cut_x, cut_y, H, top_z + 1); // no rim beside the socket
         }
         left_cut();
     }
@@ -204,7 +215,10 @@ module cavity() {
             hull() { open(H - ledge_t); open(top_z + 1); }
         }
         // keep the left rib, the lip and the walls of the two left corners
-        left_of(cut_x + rib_l, cut_y + 2 * shell_t, -2, top_z + 2);
+        // (when filled: only the corner walls and a ceiling over the frame pocket)
+        zc = max(lip_z, half_w(insert_z) > -lip_x ? insert_z : 0) + shell_t;
+        left_of(cut_x + (fill_left ? 0 : rib_l), cut_y + 2 * shell_t, -2,
+                fill_left && H - zc > 10 ? zc : top_z + 2);
     }
 }
 
@@ -216,7 +230,10 @@ module structure() {
             translate([cut_x, -big / 2, 0]) cube([rib_l, big, H]);
             translate([sx - rib_r / 2, -big / 2, 0]) cube([rib_r, big, H]);
             for (y = [-key_y, 0, key_y])
+            {
                 translate([sx, y - cross_t / 2, 0]) cube([big, cross_t, H]);
+                if (fill_left) translate([-big, y - cross_t / 2, 0]) cube([big + cut_x + 1, cross_t, H]);
+            }
             for (s = [-1, 1]) translate([s * sx, 0, 0]) cylinder(d = post_d, h = H);
             for (a = [-1, 1], b = [-1, 1]) hull() {
                 translate([a * key_x, b * key_y, H - 3]) cylinder(d = 11, h = 3);
@@ -278,7 +295,7 @@ module ghost_frame() {
 }
 module ghost_insert() {
     translate([insert_edge_x - insert_size, -insert_size / 2, 0])
-        cube([insert_size, insert_size, H + 5]);
+        cube([insert_size, insert_size, insert_top]);
 }
 module ghost_ring() {
     linear_extrude(ring_t - 0.01) square(ring_size, center = true);
