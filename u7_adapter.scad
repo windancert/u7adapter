@@ -5,11 +5,14 @@
 // +x right, +y up, +z into the room. Values marked MEASURE are nominal/derived.
 
 /* [Output] */
-part = "adapter"; // [adapter, gauge, key_gauge, assembly, clash_frame, clash_insert, clash_screw, clash_plate]
+variant = "wire"; // [wire, socket] bare cable in the box, or a UTP socket that stays
+part = "adapter"; // [adapter, gauge, key_gauge, assembly, clash_frame, clash_insert, clash_screw, clash_plate, clash_ring]
 
 /* [Height] */
 frame_depth  = 11.4;  // Gira Standard 55, per Gira datasheet
 frame_offset = 5;     // MEASURE: clearance above the frame (must clear the socket insert)
+
+socket_height = 55;   // wall to backplate, for variant "socket"
 
 /* [Gira frame] */
 frame_height  = 80.7;
@@ -65,11 +68,31 @@ floor_r   = 7.5;
 bevel_h   = 5;     // MEASURE: height of the sloped edge (estimated from a render)
 cradle_gap = 0.6;  // clearance per side
 
+/* [Hollow interior] */
+hollow  = true;
+shell_t = 3.2;  // outer wall
+ledge   = 5;    // ledge under the edge of the backplate's flat floor
+ledge_t = 2;
+rib_l_wire   = 8; // left rib (carries the lip)
+rib_l_socket = 5; // thinner, to clear the UTP module
+rib_r   = 4;    // right rib
+cross_t = 3;    // cross ribs on the right
+post_d  = 10;   // screw posts
+lip_t   = 4.4;  // lip thickness; a 45 degree wedge is added below when there is room
+
+/* [UTP socket that stays (variant "socket")] */
+ring_size = 71;  // MEASURE: metal support ring
+ring_t    = 1.5; // MEASURE: ring thickness at the screws
+ring_gap  = 1;   // per side
+ring_z    = 4;   // depth of the pocket over the ring
+
 /* [Hidden] */
 $fn = 96;
 eps = 0.01;
 big = 400;
-H       = frame_depth + frame_offset;
+is_socket = variant == "socket";
+rib_l   = is_socket ? rib_l_socket : rib_l_wire;
+H       = is_socket ? socket_height : frame_depth + frame_offset;
 lip_z   = frame_depth + frame_gap_z;
 has_lip = H - lip_z >= min_lip;
 cut_x   = frame_edge_x + frame_gap;
@@ -139,27 +162,94 @@ module key() {
     }
 }
 
+// Room for the frame, and for the socket beside it. Below the lip the underside
+// slopes at 45 degrees when the adapter is tall enough.
+module left_cut() {
+    if (has_lip) {
+        z1 = max(lip_z, H - lip_t);
+        z0 = max(lip_z, z1 - (cut_x - lip_x));
+        translate([0, cut_y / 2, 0]) rotate([90, 0, 0]) linear_extrude(cut_y)
+            polygon([[-big, -1], [cut_x, -1], [cut_x, z0], [lip_x, z1 + eps],
+                     [lip_x, top_z + 1], [-big, top_z + 1]]);
+    } else left_of(cut_x, cut_y, -1, top_z + key_h + 1);
+}
+
+// Solid outside shape, before hollowing.
+module outside() {
+    difference() {
+        body();
+        if (cradle) {
+            plate_space(cradle_gap);
+            left_of(cut_x, cut_y, H, top_z + 1); // no rim beside the socket
+        }
+        left_cut();
+    }
+}
+
+// Interior: widens with the skirt, then closes at about 45 degrees to the ledge.
+module cavity() {
+    k  = taper / (top_z - rim);
+    a  = wall_w / 2 - shell_t;
+    o  = floor_w / 2 - ledge;
+    zl = (H - ledge_t + o - a) / (1 + k);
+    g  = k * zl;
+    module sec(z, d) translate([0, 0, z]) linear_extrude(eps)
+        rrect(wall_w - 2 * shell_t + 2 * d, wall_h - 2 * shell_t + 2 * d, wall_r - shell_t + max(0, d));
+    module open(z) translate([0, 0, z]) linear_extrude(eps)
+        rrect(2 * o, floor_h - 2 * ledge, floor_r);
+    difference() {
+        union() {
+            hull() { sec(-1, 0); sec(0, 0); sec(zl, g); }
+            hull() { sec(zl, g); open(H - ledge_t); }
+            hull() { open(H - ledge_t); open(top_z + 1); }
+        }
+        // keep the left rib, the lip and the walls of the two left corners
+        left_of(cut_x + rib_l, cut_y + 2 * shell_t, -2, top_z + 2);
+    }
+}
+
+// Full-height ribs, posts and key supports; all self-supporting, wall side down.
+module structure() {
+    intersection() {
+        outside();
+        union() {
+            translate([cut_x, -big / 2, 0]) cube([rib_l, big, H]);
+            translate([sx - rib_r / 2, -big / 2, 0]) cube([rib_r, big, H]);
+            for (y = [-key_y, 0, key_y])
+                translate([sx, y - cross_t / 2, 0]) cube([big, cross_t, H]);
+            for (s = [-1, 1]) translate([s * sx, 0, 0]) cylinder(d = post_d, h = H);
+            for (a = [-1, 1], b = [-1, 1]) hull() {
+                translate([a * key_x, b * key_y, H - 3]) cylinder(d = 11, h = 3);
+                translate([a < 0 ? cut_x + rib_l / 2 : sx, b * key_y, max(0, H - 13)])
+                    cylinder(d = min(rib_l, rib_r) - 0.5, h = 1);
+            }
+        }
+    }
+}
+
+module wall_side_relief() {
+    if (is_socket) difference() {
+        translate([0, 0, -1]) linear_extrude(1 + ring_z)
+            square(ring_size + 2 * ring_gap, center = true);
+        // the screw posts rest on the ring
+        for (s = [-1, 1]) translate([s * sx, 0, ring_t]) cylinder(d = post_d, h = ring_z);
+    } else box_relief();
+}
+
 module adapter() {
     difference() {
         union() {
-            difference() {
-                body();
-                if (cradle) {
-                    plate_space(cradle_gap);
-                    left_of(cut_x, cut_y, H, top_z + 1); // no rim beside the socket
-                }
+            if (hollow) {
+                difference() { outside(); cavity(); }
+                structure();
+            } else difference() { outside(); cable_opening(); }
+            if (keys) difference() {
+                translate([0, 0, H]) at_keys() key();
+                left_cut();
             }
-            if (keys) translate([0, 0, H]) at_keys() key();
         }
-        if (has_lip) {
-            left_of(cut_x, cut_y, -1, lip_z);   // pocket for the frame
-            left_of(lip_x, cut_y, -1, top_z + 1);   // keep off the insert
-        } else {
-            left_of(cut_x, cut_y, -1, top_z + key_h + 1);
-        }
-        cable_opening();
         screw_holes();
-        box_relief();
+        wall_side_relief();
     }
 }
 
@@ -190,6 +280,12 @@ module ghost_insert() {
     translate([insert_edge_x - insert_size, -insert_size / 2, 0])
         cube([insert_size, insert_size, H + 5]);
 }
+module ghost_ring() {
+    linear_extrude(ring_t - 0.01) square(ring_size, center = true);
+}
+module ghost_module() { // UTP module without its cover
+    translate([-24.5, -25, 0]) cube([49, 50, 14]);
+}
 module ghost_screws() {
     for (s = [-1, 1]) translate([s * sx, 0, -8]) cylinder(d = 3, h = H + 10);
 }
@@ -208,6 +304,7 @@ echo(H = H, lip = has_lip ? H - lip_z : 0);
 
 if (part == "adapter") adapter();
 else if (part == "gauge") gauge();
+else if (part == "clash_ring") intersection() { adapter(); union() { ghost_ring(); ghost_module(); } }
 else if (part == "key_gauge") key_gauge();
 else if (part == "clash_plate") intersection() { adapter(); ghost_plate(); }
 else if (part == "clash_frame") intersection() { adapter(); ghost_frame(); }
