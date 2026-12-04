@@ -23,9 +23,10 @@ All positions are from the centre of the data box (midway between its two screw 
 | `box_screw_spacing` | 60 | Distance between screw holes; confirm the thread is M3 |
 | `opening` | 46 | Must clear the U7's rear RJ45 housing |
 | `key_x`, `key_y` | 27.9, 27.8 | Centres of the four outer diagonal slots (checked: 74.5 mm between inner edges of opposite slots) |
-| `key_slot_w`, `key_slot_l` | 4.4, 8.7 | Width and length of those slots |
-| `key_h` | 1.2 | Must be less than the backplate thickness, so the keys cannot touch the U7 |
-| `floor_w`, `floor_h` | 89.4, 127.7 | Flat part of the backplate's wall side (width measured, height estimated) |
+| `key_slot_w`, `key_slot_l` | 4.5, 9.0 | Width and length of those slots (measured) |
+| `key_h` | 1.8 | Must be less than the backplate thickness (2.3, measured) |
+| `plate_w`, `plate_h` | 98.4, 136.3 | Backplate outside (measured) |
+| `floor_w`, `floor_h` | 89.4, 127.8 | Flat part of the backplate's wall side (measured) |
 | `bevel_h` | 5 | Height of the backplate's sloped edge (estimate) |
 | `box_relief_d` / `_z` | 72 / 1 | Must clear any box rim that is proud of the wall |
 

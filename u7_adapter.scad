@@ -29,6 +29,8 @@ frame_gap_z   = 1.5;     // gap between frame front and the support lip
 u7_w = 98.7;
 u7_h = 137;
 u7_r = 18;       // outline corner radius
+plate_w = 98.4;  // measured: backplate outside
+plate_h = 136.3; // measured
 reveal = 0.5;    // adapter is this much smaller than the U7, per side
 
 /* [Skirt] */
@@ -54,17 +56,17 @@ gauge_t  = 1.2;
 keys      = true;
 key_x     = 27.9;  // slot centre, sideways; checked: opposite slots measure 74.5 inner edge to inner edge
 key_y     = 27.8;  // slot centre, up/down (model gives 74.4)
-key_slot_w = 4.4;  // MEASURE
-key_slot_l = 8.7;  // MEASURE
+key_slot_w = 4.5;  // measured
+key_slot_l = 9.0;  // measured
 key_gap   = 0.5;   // clearance per side
-key_h     = 1.2;   // MEASURE: keep below the backplate thickness
+key_h     = 1.8;   // backplate is 2.3 thick (measured)
 key_chamfer = 0.4;
 
 /* [Sloped rim around the bevelled edge of the backplate] */
 cradle    = true;
 cradle_h  = 2;     // rim height above the backplate's flat underside
 floor_w   = 89.4;  // measured: flat part of the backplate's wall side
-floor_h   = 127.7; // MEASURE (estimated: same slope width as the sides)
+floor_h   = 127.8; // measured
 floor_r   = 7.5;
 bevel_h   = 5;     // MEASURE: height of the sloped edge (estimated from a render)
 cradle_gap = 0.8;  // clearance per side
@@ -147,7 +149,7 @@ module plate_space(g = 0) {
         translate([0, 0, H]) linear_extrude(eps)
             rrect(floor_w + 2 * g, floor_h + 2 * g, floor_r);
         translate([0, 0, H + bevel_h]) linear_extrude(eps)
-            rrect(u7_w + 2 * g, u7_h + 2 * g, u7_r);
+            rrect(plate_w + 2 * g, plate_h + 2 * g, u7_r);
     }
 }
 
@@ -318,8 +320,9 @@ module ghost_plate() {
     }
 }
 
-crest = (u7_w - 2 * reveal) / 2 - (floor_w / 2 + cradle_gap
-        + (u7_w - floor_w) / 2 * min(1, cradle_h / bevel_h));
+t_rim = min(1, cradle_h / bevel_h);
+crest = min((u7_w - 2 * reveal) / 2 - (floor_w / 2 + cradle_gap + (plate_w - floor_w) / 2 * t_rim),
+            (u7_h - 2 * reveal) / 2 - (floor_h / 2 + cradle_gap + (plate_h - floor_h) / 2 * t_rim));
 echo(H = H, lip = has_lip ? H - lip_z : 0, rim_top_width = crest);
 assert(!cradle || crest >= 0.8, "rim too thin at its top edge: lower cradle_h or cradle_gap");
 
