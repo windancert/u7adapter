@@ -1,7 +1,9 @@
 # U7 In-Wall adapter for a 2-gang Gira Standard 55 frame
 
 The adapter sits on the wall over the (empty) data box, right of a 2-gang frame. Screws run
-backplate -> adapter -> left/right threaded holes of the box. There are two variants:
+backplate -> adapter -> left/right threaded holes of the box. If the frame is on the right of the
+data box instead, rotate the adapter 180° (it is symmetric top to bottom, keys included); no mirroring
+needed. The backplate keeps its own orientation, latch at the top. There are two variants:
 
 | `variant` | For | Wall to backplate | STL |
 |---|---|---|---|
@@ -18,7 +20,8 @@ All positions are from the centre of the data box (midway between its two screw 
 |---|---|---|
 | `frame_offset` | 5 | Set to `insert_notch` + `frame_gap_z` (1.5) + 3.5: a closed left side that stays stiff |
 | `frame_edge_x` | -30.65 | Right edge of the fitted 2-gang frame (negative = left) |
-| `frame_r` | 4 | Corner radius of the Gira frame (datasheet); the frame pocket follows it |
+| `frame_r` | 0 | Corner radius of the frame end (datasheet: 4). 0 gives a square pocket there: hidden, and no risk of touching |
+| `frame_side_h`, `frame_round_w` | 6, 12.1 | Frame's rounded front edge: straight side height, and how far in the rounding reaches (measured) |
 | `insert_edge_x` | -43.5 | Right edge of the middle insert |
 | `insert_notch` | 0 | Extra notch for the middle insert. 0 is fine if it sticks out less than about 1 mm past the frame (assumed, not measured) |
 | `box_screw_spacing` | 60 | Distance between screw holes; confirm the thread is M3 |

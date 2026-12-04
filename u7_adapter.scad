@@ -22,7 +22,9 @@ insert_edge_x = -43.5;   // MEASURE: right edge of the middle socket insert
 insert_size   = 55;
 insert_notch  = 0;       // MEASURE: notch height above the frame pocket = how far the insert sticks out past the frame
 frame_gap     = 0.4;     // sideways gap between adapter and frame
-frame_r       = 4;       // frame corner radius, per Gira datasheet
+frame_r       = 0;       // frame corner radius (datasheet: 4); 0 keeps a square, roomier pocket at the hidden frame end
+frame_side_h  = 6;       // measured: straight part of the frame's side, from the wall
+frame_round_w = 12.1;    // measured: the rounded front edge reaches this far in from the side
 frame_gap_y   = 0.5;     // gap above and below the frame
 frame_gap_z   = 1.5;     // gap between frame front and the support lip
 
@@ -119,10 +121,33 @@ module rrect(w, h, r) {
 // everything with x < x0 and |y| < h/2, from z0 to z1
 // Pocket for the frame end, following its rounded corners.
 module frame_pocket(z0, z1) {
-    translate([0, 0, z0]) linear_extrude(z1 - z0) intersection() {
-        translate([cut_x - big, -cut_y / 2]) square([big, cut_y]);
-        offset(r = frame_gap_y) frame_2d();
+    intersection() {
+        translate([0, 0, z0]) linear_extrude(z1 - z0) intersection() {
+            translate([cut_x - big, -cut_y / 2]) square([big, cut_y]);
+            offset(r = frame_gap_y) frame_2d();
+        }
+        // follow the rounded front edge, with the side gap and the larger gap over the front
+        along_x() hull() for (dz = [0, frame_gap_z - frame_gap_y])
+            translate([0, dz]) offset(r = frame_gap_y) frame_profile();
     }
+}
+
+// Cross-section of the frame (y across, z from the wall): straight sides, then a
+// quarter ellipse onto the flat front.
+module frame_profile() {
+    a = frame_round_w;
+    b = frame_depth - frame_side_h;
+    hull() {
+        translate([-frame_height / 2, -5]) square([frame_height, frame_side_h + 5]);
+        translate([-frame_height / 2 + a, -5]) square([frame_height - 2 * a, frame_depth + 5]);
+        for (s = [-1, 1]) translate([s * (frame_height / 2 - a), frame_side_h])
+            scale([a, b]) circle(r = 1, $fn = 192);
+    }
+}
+
+// extrude a 2D (y, z) profile along x
+module along_x() {
+    translate([-big / 2, 0, 0]) rotate([90, 0, 90]) linear_extrude(big) children();
 }
 
 module frame_2d() {
@@ -306,7 +331,10 @@ module key_gauge() {
 
 // ---- reference geometry (never exported as a part) ----
 module ghost_frame() {
-    linear_extrude(frame_depth) frame_2d();
+    intersection() {
+        linear_extrude(frame_depth) frame_2d();
+        along_x() frame_profile();
+    }
 }
 module ghost_insert() {
     translate([insert_edge_x - insert_size, -insert_size / 2, 0])
