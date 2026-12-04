@@ -22,6 +22,7 @@ insert_edge_x = -43.5;   // MEASURE: right edge of the middle socket insert
 insert_size   = 55;
 insert_notch  = 0;       // MEASURE: notch height above the frame pocket = how far the insert sticks out past the frame
 frame_gap     = 0.4;     // sideways gap between adapter and frame
+frame_r       = 4;       // frame corner radius, per Gira datasheet
 frame_gap_y   = 0.5;     // gap above and below the frame
 frame_gap_z   = 1.5;     // gap between frame front and the support lip
 
@@ -116,6 +117,18 @@ module rrect(w, h, r) {
 }
 
 // everything with x < x0 and |y| < h/2, from z0 to z1
+// Pocket for the frame end, following its rounded corners.
+module frame_pocket(z0, z1) {
+    translate([0, 0, z0]) linear_extrude(z1 - z0) intersection() {
+        translate([cut_x - big, -cut_y / 2]) square([big, cut_y]);
+        offset(r = frame_gap_y) frame_2d();
+    }
+}
+
+module frame_2d() {
+    translate([frame_edge_x - frame_width / 2, 0]) rrect(frame_width, frame_height, frame_r);
+}
+
 module left_of(x0, h, z0, z1) {
     translate([x0 - big, -h / 2, z0]) cube([big, h, z1 - z0]);
 }
@@ -177,7 +190,7 @@ function half_w(z) = wall_w / 2 + taper * min(1, max(0, z / (top_z - rim)));
 // otherwise a lip that stops short of the insert.
 module left_cut() {
     if (fill_left) {
-        left_of(cut_x, cut_y, -1, lip_z);
+        frame_pocket(-1, lip_z);
         left_of(lip_x, insert_size + 2 * lip_gap, -1, insert_z); // notch for the insert
     } else if (has_lip) {
         z1 = max(lip_z, H - lip_t);
@@ -277,7 +290,7 @@ module adapter() {
 module gauge() {
     difference() {
         linear_extrude(gauge_t) rrect(wall_w, wall_h, wall_r);
-        left_of(cut_x, cut_y, -1, gauge_t + 1);
+        frame_pocket(-1, gauge_t + 1);
         cable_opening();
         screw_holes();
     }
@@ -293,8 +306,7 @@ module key_gauge() {
 
 // ---- reference geometry (never exported as a part) ----
 module ghost_frame() {
-    translate([frame_edge_x - frame_width, -frame_height / 2, 0])
-        cube([frame_width, frame_height, frame_depth]);
+    linear_extrude(frame_depth) frame_2d();
 }
 module ghost_insert() {
     translate([insert_edge_x - insert_size, -insert_size / 2, 0])
