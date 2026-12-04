@@ -22,10 +22,10 @@ All positions are from the centre of the data box (midway between its two screw 
 | `insert_notch` | 0 | Extra notch for the middle insert. 0 is fine if it sticks out less than about 1 mm past the frame (assumed, not measured) |
 | `box_screw_spacing` | 60 | Distance between screw holes; confirm the thread is M3 |
 | `opening` | 46 | Must clear the U7's rear RJ45 housing |
-| `key_x`, `key_y` | 27.4, 27.65 | Centres of the backplate's four outer diagonal slots |
+| `key_x`, `key_y` | 27.9, 27.8 | Centres of the four outer diagonal slots (checked: 74.5 mm between inner edges of opposite slots) |
 | `key_slot_w`, `key_slot_l` | 4.4, 8.7 | Width and length of those slots |
 | `key_h` | 1.2 | Must be less than the backplate thickness, so the keys cannot touch the U7 |
-| `floor_w`, `floor_h` | 82, 119.6 | Flat part of the backplate's wall side |
+| `floor_w`, `floor_h` | 89.4, 127.7 | Flat part of the backplate's wall side (width measured, height estimated) |
 | `bevel_h` | 5 | Height of the backplate's sloped edge (estimate) |
 | `box_relief_d` / `_z` | 72 / 1 | Must clear any box rim that is proud of the wall |
 
@@ -49,7 +49,7 @@ Only for `variant = "socket"`:
     openscad -D 'part="key_gauge"' -o u7_key_gauge.stl u7_adapter.scad
 
 Four keys on the U7 side fit the backplate's outer diagonal slots and stop it sliding.
-Set `keys = false` to leave them out. A sloped 3 mm rim also cradles the backplate's bevelled edge,
+Set `keys = false` to leave them out. A sloped 2 mm rim also cradles the backplate's bevelled edge,
 all the way round. The left side is closed above a pocket for the frame (and, in `wire`, a notch for
 the socket insert if `insert_notch` > 0). With too little height over the insert it falls back to an open left side.
 `cradle = false` removes it.

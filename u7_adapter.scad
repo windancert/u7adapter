@@ -52,27 +52,28 @@ gauge_t  = 1.2;
 
 /* [Anti-slide keys: fit the outer diagonal slots of the backplate] */
 keys      = true;
-key_x     = 27.4;  // MEASURE: slot centre, sideways
-key_y     = 27.65; // MEASURE: slot centre, up/down
+key_x     = 27.9;  // slot centre, sideways; checked: opposite slots measure 74.5 inner edge to inner edge
+key_y     = 27.8;  // slot centre, up/down (model gives 74.4)
 key_slot_w = 4.4;  // MEASURE
 key_slot_l = 8.7;  // MEASURE
-key_gap   = 0.4;   // clearance per side
+key_gap   = 0.5;   // clearance per side
 key_h     = 1.2;   // MEASURE: keep below the backplate thickness
 key_chamfer = 0.4;
 
 /* [Sloped rim around the bevelled edge of the backplate] */
 cradle    = true;
-cradle_h  = 3;     // rim height above the U7 face
-floor_w   = 82;    // MEASURE: flat part of the backplate's wall side
-floor_h   = 119.6; // MEASURE
+cradle_h  = 2;     // rim height above the backplate's flat underside
+floor_w   = 89.4;  // measured: flat part of the backplate's wall side
+floor_h   = 127.7; // MEASURE (estimated: same slope width as the sides)
 floor_r   = 7.5;
 bevel_h   = 5;     // MEASURE: height of the sloped edge (estimated from a render)
-cradle_gap = 0.6;  // clearance per side
+cradle_gap = 0.8;  // clearance per side
 
 /* [Hollow interior] */
 hollow  = true;
 shell_t = 3.2;  // outer wall
-ledge   = 5;    // ledge under the edge of the backplate's flat floor
+open_w  = 72;   // opening at the top of the hollow interior (rest is ledge)
+open_h  = 109.6;
 ledge_t = 2;
 rib_l_wire   = 8; // left rib (carries the lip)
 rib_l_socket = 5; // thinner, to clear the UTP module
@@ -201,13 +202,13 @@ module outside() {
 module cavity() {
     k  = taper / (top_z - rim);
     a  = wall_w / 2 - shell_t;
-    o  = floor_w / 2 - ledge;
+    o  = open_w / 2;
     zl = (H - ledge_t + o - a) / (1 + k);
     g  = k * zl;
     module sec(z, d) translate([0, 0, z]) linear_extrude(eps)
         rrect(wall_w - 2 * shell_t + 2 * d, wall_h - 2 * shell_t + 2 * d, wall_r - shell_t + max(0, d));
     module open(z) translate([0, 0, z]) linear_extrude(eps)
-        rrect(2 * o, floor_h - 2 * ledge, floor_r);
+        rrect(open_w, open_h, floor_r);
     difference() {
         union() {
             hull() { sec(-1, 0); sec(0, 0); sec(zl, g); }
@@ -317,7 +318,10 @@ module ghost_plate() {
     }
 }
 
-echo(H = H, lip = has_lip ? H - lip_z : 0);
+crest = (u7_w - 2 * reveal) / 2 - (floor_w / 2 + cradle_gap
+        + (u7_w - floor_w) / 2 * min(1, cradle_h / bevel_h));
+echo(H = H, lip = has_lip ? H - lip_z : 0, rim_top_width = crest);
+assert(!cradle || crest >= 0.8, "rim too thin at its top edge: lower cradle_h or cradle_gap");
 
 if (part == "adapter") adapter();
 else if (part == "gauge") gauge();
