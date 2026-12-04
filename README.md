@@ -85,3 +85,9 @@ the socket insert if `insert_notch` > 0). With too little height over the insert
 7. Connect the cable and hang the U7.
 
 The U7 covers the right ~6 mm of the middle socket, so many plugs will not fit there.
+
+## References
+- UniFi U7 In-Wall installation guide (backplate drawing, slot positions): https://dl.ui.com/qig/u7-iw/
+- UniFi U7 In-Wall tech specs (dimensions): https://techspecs.ui.com/unifi/wifi/u7-iw
+- UniFi U7 In-Wall box contents (backplate image): https://techspecs.ui.com/unifi/wifi/u7-iw#in-the-box
+- Gira Standard 55 brochure, Dutch (frame dimensions): https://download4.gira.de/data3/Gira_Standard_55_NL.pdf
